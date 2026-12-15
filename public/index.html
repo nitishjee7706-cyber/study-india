@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102c40"><title>Study India</title><link rel="manifest" href="/manifest.json">
+<style>
+:root{--navy:#102c40;--blue:#167b9c;--bg:#f3f6f9;--ink:#182b3a}*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,Arial;background:var(--bg);color:var(--ink)}
+header{background:var(--navy);color:white;padding:22px max(20px,calc((100% - 1100px)/2));}
+.brand{display:flex;align-items:center;gap:12px;font-size:23px;font-weight:800}.logo{background:white;color:var(--navy);border-radius:12px;padding:10px}
+main{max-width:1100px;margin:24px auto;padding:0 18px}.hero{background:linear-gradient(120deg,#102c40,#167b9c);color:white;border-radius:20px;padding:28px;margin-bottom:24px}
+.hero h1{margin:0 0 8px;font-size:clamp(25px,5vw,38px)}.hero p{margin:0;color:#d7e7ef}
+.search{width:100%;padding:14px;border:1px solid #d6e0e7;border-radius:12px;font-size:16px;margin:0 0 22px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}.filter{border:0;padding:10px 15px;border-radius:30px;background:white;cursor:pointer}.filter.active{background:var(--navy);color:white}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:16px}.card{background:white;border-radius:16px;padding:18px;box-shadow:0 4px 18px #102c4010}
+.tag{font-size:12px;color:var(--blue);font-weight:700;text-transform:uppercase}.card h3{margin:9px 0}.muted{color:#667987;font-size:14px;line-height:1.5}
+a.open,button.primary{display:inline-block;background:var(--blue);color:white;text-decoration:none;border:0;border-radius:9px;padding:10px 14px;margin-top:12px;cursor:pointer}
+.empty{padding:35px;text-align:center;color:#667987;background:white;border-radius:14px}
+.admin{margin-top:38px;background:white;padding:20px;border-radius:16px}.admin input,.admin select,.admin textarea{width:100%;padding:11px;margin:6px 0 12px;border:1px solid #ccd8df;border-radius:8px}
+footer{text-align:center;padding:30px;color:#758590;font-size:13px}
+@media(max-width:600px){main{margin:16px auto}.hero{padding:22px}.admin{padding:15px}}
+</style></head>
+<body><header><div class="brand"><span class="logo">🎓</span> Study India</div></header>
+<main><section class="hero"><h1>Learn. Practice. Succeed.</h1><p>Your classroom, notes and lectures — all in one place.</p></section>
+<input id="search" class="search" placeholder="Search lectures, subjects or notes…">
+<div class="toolbar" id="filters"><button class="filter active" data-type="all">All</button><button class="filter" data-type="video">Video lectures</button><button class="filter" data-type="pdf">PDF notes</button><button class="filter" data-type="notice">Updates</button></div>
+<div id="content" class="grid"><div class="empty">Loading study material…</div></div>
+<section class="admin"><h2>Admin content manager</h2><p class="muted">Sign in to add or remove course material. Keep your admin password private.</p>
+<div id="login"><input id="password" type="password" placeholder="Admin password"><button class="primary" id="loginBtn">Admin sign in</button></div>
+<form id="addForm" hidden><input name="title" placeholder="Lecture / note title" required><input name="subject" placeholder="Subject or course" required>
+<select name="type"><option value="video">Video lecture</option><option value="pdf">PDF notes</option><option value="notice">Announcement</option></select>
+<textarea name="description" placeholder="Short description"></textarea><input name="url" placeholder="Optional video / external link">
+<label class="muted">Or upload a video / PDF (max 100 MB)</label><input name="file" type="file" accept="video/*,.pdf">
+<button class="primary">Publish content</button></form><p id="adminMsg" class="muted"></p></section></main>
+<footer>© Study India · A learning platform</footer>
+<script>
+let items=[],filter="all",adminPassword="";
+const $=s=>document.querySelector(s);
+async function load(){try{items=await fetch("/api/content").then(r=>r.json());render()}catch(e){$("#content").innerHTML='<div class="empty">Unable to load content. Please refresh.</div>'}}
+function render(){const q=$("#search").value.toLowerCase();const shown=items.filter(x=>(filter==="all"||x.type===filter)&&[x.title,x.subject,x.description].join(" ").toLowerCase().includes(q));
+$("#content").innerHTML=shown.length?shown.map(x=>`<article class="card"><div class="tag">${esc(x.subject)} · ${esc(x.type)}</div><h3>${esc(x.title)}</h3><p class="muted">${esc(x.description||"Study material from Study India.")}</p>${x.protected?'<span class="muted">Protected Telegram content — ask channel admin to disable protection and repost.</span>':(x.url?`<a class="open" href="${esc(x.url)}" target="_blank" rel="noopener">${x.type==="pdf"?"Open / Download notes":x.type==="video"?"Watch lecture":"Open"}</a>`:"<span class=muted>Content details available soon</span>")} ${adminPassword?`<br><button class=filter onclick="removeItem(${x.id})">Delete</button>`:""}</article>`).join(""):'<div class="empty">No material found yet. New lectures and notes will appear here.</div>'}
+function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+$("#search").addEventListener("input",render);$("#filters").addEventListener("click",e=>{if(e.target.dataset.type){filter=e.target.dataset.type;document.querySelectorAll(".filter").forEach(b=>b.classList.toggle("active",b===e.target));render()}});
+$("#loginBtn").onclick=async()=>{const p=$("#password").value;const r=await fetch("/api/admin/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:p})});if(r.ok){adminPassword=p;$("#login").hidden=true;$("#addForm").hidden=false;$("#adminMsg").textContent="Signed in. You can now manage content.";render()}else $("#adminMsg").textContent="Incorrect password."};
+$("#addForm").onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target);const r=await fetch("/api/admin/content",{method:"POST",headers:{"x-admin-password":adminPassword},body:fd});const d=await r.json();$("#adminMsg").textContent=r.ok?"Content published successfully.":(d.error||"Upload failed");if(r.ok){e.target.reset();load()}};
+async function removeItem(id){if(!confirm("Delete this content?"))return;await fetch("/api/admin/content/"+id,{method:"DELETE",headers:{"x-admin-password":adminPassword}});load()}
+load();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js");
+</script></body></html>
